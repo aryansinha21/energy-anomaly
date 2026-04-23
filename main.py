@@ -187,22 +187,37 @@ async def api_recs(req:RecommendationRequest):
 async def api_upload(file:UploadFile=File(...),method:str=Form("rolling_zscore"),sensitivity:float=Form(.05),window:int=Form(24)):
     content=await file.read();fn=(file.filename or"").lower();data=[]
     try:
-        if fn.endswith(".csv")or fn.endswith(".txt"):
-            lines=content.decode("utf-8").splitlines();st=1 if lines and("ts"in lines[0].lower()or"time"in lines[0].lower())else 0
+        # Decode with BOM handling
+        try:text=content.decode("utf-8-sig")
+        except:text=content.decode("latin-1")
+        if fn.endswith(".csv")or fn.endswith(".txt")or not fn.endswith(".json"):
+            lines=[l.strip() for l in text.splitlines() if l.strip()]
+            if not lines:raise HTTPException(400,"File is empty")
+            # Detect delimiter
+            delim="," if "," in lines[0] else (";" if ";" in lines[0] else "\t")
+            # Detect header
+            hdr=lines[0].lower()
+            st=1 if any(k in hdr for k in ["ts","time","date","stamp","hour"]) else 0
             for l in lines[st:]:
-                p=l.split(",")
+                p=[x.strip().strip('"').strip("'") for x in l.split(delim)]
                 if len(p)>=2:
-                    try:data.append({"ts":p[0].strip(),"value":float(p[1].strip())})
+                    try:
+                        val=float(p[1].replace(",","."))
+                        data.append({"ts":p[0],"value":val})
+                    except ValueError:continue
+        if fn.endswith(".json"):
+            raw=json.loads(text)
+            if isinstance(raw,dict):raw=raw.get("data",raw.get("readings",[]))
+            for item in (raw if isinstance(raw,list) else []):
+                ts=item.get("ts")or item.get("timestamp")or item.get("time")or item.get("date")
+                val=item.get("value") if item.get("value") is not None else item.get("val") if item.get("val") is not None else item.get("kwh") if item.get("kwh") is not None else item.get("consumption")
+                if ts is not None and val is not None:
+                    try:data.append({"ts":str(ts),"value":float(val)})
                     except:continue
-        elif fn.endswith(".json"):
-            for item in json.loads(content):
-                ts=item.get("ts")or item.get("timestamp")or item.get("time");val=item.get("value")or item.get("val")
-                if ts and val is not None:data.append({"ts":str(ts),"value":float(val)})
-        else:raise HTTPException(400,"Unsupported format")
-        if not data:raise HTTPException(400,"No data found")
+        if not data:raise HTTPException(400,f"No valid data points found in '{file.filename}'. Expected CSV with timestamp,value columns or JSON array of {{ts, value}} objects.")
         return await api_detect(DetectRequest(data=data,method=method,sensitivity=sensitivity,window=window))
     except HTTPException:raise
-    except Exception as e:raise HTTPException(500,str(e))
+    except Exception as e:raise HTTPException(500,f"Error parsing '{file.filename}': {str(e)}")
 
 app.mount("/",StaticFiles(directory=str(Path(__file__).parent),html=True),name="static")
 if __name__=="__main__":

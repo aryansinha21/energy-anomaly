@@ -16,9 +16,13 @@ async function runDetection(){
   try{const r=await fetch('/api/detect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:S.rawData.map(d=>({ts:d.ts instanceof Date?d.ts.toISOString():d.ts,value:d.value,isInjected:d.isInjected||false})),method:S.method,sensitivity:S.sensitivity,window:S.windowHours,profile:S.profile})});if(!r.ok)throw new Error('fail');const j=await r.json();apply(j);fetchPatterns();fetchCost();fetchRecs()}catch(e){console.error(e);toast('Detection error','error')}}
 
 async function handleFile(file){
+  if(!file||!file.name){toast('No file selected','error');return}
   $('upload-progress').style.display='block';$('progress-bar').style.width='40%';$('progress-label').textContent='Uploading…';
   const fd=new FormData();fd.append('file',file);fd.append('method',S.method);fd.append('sensitivity',String(S.sensitivity));fd.append('window',String(S.windowHours));
-  try{const r=await fetch('/api/upload',{method:'POST',body:fd});if(!r.ok)throw new Error(await r.text());const j=await r.json();S.profile='uploaded';apply(j);$('upload-section').style.display='none';$('dashboard').style.display='';toast('File analyzed','success');fetchPatterns();fetchCost();fetchRecs()}catch(e){toast('Upload failed','error')}finally{$('upload-progress').style.display='none';$('progress-bar').style.width='0%'}}
+  try{const r=await fetch('/api/upload',{method:'POST',body:fd});
+    if(!r.ok){let msg='Upload failed';try{const e=await r.json();msg=e.detail||msg}catch{msg=await r.text()}throw new Error(msg)}
+    const j=await r.json();S.profile='uploaded';apply(j);$('upload-section').style.display='none';$('dashboard').style.display='';toast(`File analyzed — ${j.data.length} readings`,'success');fetchPatterns();fetchCost();fetchRecs()
+  }catch(e){console.error(e);toast(e.message||'Upload failed','error')}finally{$('upload-progress').style.display='none';$('progress-bar').style.width='0%'}}
 
 function apply(j){S.rawData=j.data.map(d=>({...d,ts:new Date(d.ts)}));S.anomalies=j.anomalies.map(d=>({...d,ts:new Date(d.ts)}));S.stats=j.stats;S.healthScore=j.healthScore||50;updateKPIs();renderMain();renderDist();updateTable();updateStats();renderHealth();renderSev()}
 
@@ -54,7 +58,7 @@ function exportCSV(){if(!S.anomalies.length){toast('No anomalies','error');retur
 
 document.addEventListener('DOMContentLoaded',()=>{
   const zone=$('upload-zone'),inp=$('file-input');
-  zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag-over')});zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over'));zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag-over');if(e.dataTransfer.files.length)handleFile(e.dataTransfer.files[0])});inp.addEventListener('change',()=>{if(inp.files.length)handleFile(inp.files[0])});$('btn-browse').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();inp.click()});
+  zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag-over')});zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over'));zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag-over');if(e.dataTransfer.files.length)handleFile(e.dataTransfer.files[0])});inp.addEventListener('change',()=>{if(inp.files.length)handleFile(inp.files[0])});$('btn-browse').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();inp.click()});zone.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')inp.click()});
   $('demo-residential').addEventListener('click',()=>loadData('residential'));$('demo-industrial').addEventListener('click',()=>loadData('industrial'));$('demo-office').addEventListener('click',()=>loadData('office'));
   $('btn-clear-data').addEventListener('click',()=>{if(S.isLive)stopLive();$('dashboard').style.display='none';$('upload-section').style.display=''});
   $('btn-live-toggle').addEventListener('click',()=>S.isLive?stopLive():startLive());$('btn-run-ml').addEventListener('click',()=>runDetection());$('btn-export').addEventListener('click',exportCSV);
