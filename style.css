@@ -377,6 +377,16 @@ body::after {
 .anomaly-table tr:last-child td { border-bottom: none; }
 .table-empty { text-align: center; color: var(--text-muted); font-family: var(--font-sans)!important; padding: 2rem!important; }
 
+.cause-cell {
+  white-space: normal !important;
+  min-width: 220px;
+  max-width: 320px;
+  font-family: var(--font-sans) !important;
+  font-size: .72rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
 .severity { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 100px; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; font-family: var(--font-sans)!important; }
 .severity--critical { background: rgba(244,63,94,.15); color: var(--accent-red); border: 1px solid rgba(244,63,94,.25); }
 .severity--high     { background: rgba(245,158,11,.15); color: var(--accent-orange); border: 1px solid rgba(245,158,11,.25); }
