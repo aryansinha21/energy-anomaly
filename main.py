@@ -221,4 +221,7 @@ async def api_upload(file:UploadFile=File(...),method:str=Form("rolling_zscore")
 
 app.mount("/",StaticFiles(directory=str(Path(__file__).parent),html=True),name="static")
 if __name__=="__main__":
-    import uvicorn;uvicorn.run("main:app",host="127.0.0.1",port=8000,reload=True)
+    import uvicorn, os
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run("main:app", host="0.0.0.0", port=port)
+
