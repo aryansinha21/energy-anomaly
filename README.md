@@ -28,7 +28,7 @@ ML-powered smart energy consumption anomaly detection system with an interactive
 ## Quick Start
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/energy-anomaly.git
+git clone https://github.com/aryansinha21/energy-anomaly.git
 cd energy-anomaly
 pip install -r requirements.txt
 python main.py
